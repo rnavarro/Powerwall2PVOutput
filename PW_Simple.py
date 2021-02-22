@@ -8,8 +8,12 @@ hlp.setup_logging(cfg.log_file)
 logger = hlp.logging.getLogger(__name__)
 logger.info('Start PVOutput simple')
 
+ssn = None
+
 while True:
     try:
+        if not ssn:
+            ssn = hlp.getSession(cfg.PowerwallIP, cfg.PowerwallEmail, cfg.PowerwallPassword)
         lpvPower=[]
         lpvVoltage=[]
         lpvBatteryFlow=[]
@@ -20,8 +24,8 @@ while True:
         i=0
 
         while i<60:
-            pw=hlp.getPowerwallData(cfg.PowerwallIP)
-            soc=hlp.getPowerwallSOCData(cfg.PowerwallIP)
+            pw=hlp.getPowerwallData(cfg.PowerwallIP, ssn)
+            soc=hlp.getPowerwallSOCData(cfg.PowerwallIP, ssn)
             if (pw!=False and soc!=False):
                 lpvPower.append(float(pw['solar']['instant_power']))
                 lpvVoltage.append(float(pw['solar']['instant_average_voltage']))
