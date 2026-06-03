@@ -22,23 +22,23 @@ requests.packages.urllib3.disable_warnings(category=InsecureRequestWarning)
 def setup_logging(log_file):
     log = logging.getLogger('')
     log.setLevel(logging.INFO)
-    format = logging.Formatter("%(asctime)s - %(message)s")
+    log_format = logging.Formatter("%(asctime)s - %(message)s")
 
     ch = logging.StreamHandler(sys.stdout)
-    ch.setFormatter(format)
+    ch.setFormatter(log_format)
     log.addHandler(ch)
 
-    fh = handlers.RotatingFileHandler(log_file, maxBytes=(1048576*5), backupCount=1)
-    fh.setFormatter(format)
+    fh = handlers.RotatingFileHandler(log_file, maxBytes=(1048576 * 5), backupCount=1)
+    fh.setFormatter(log_format)
     log.addHandler(fh)
 
 def insertdb(sqlite_file, values):
     try:
         conn = sqlite3.connect(sqlite_file)
         c = conn.cursor()
-        c.execute("PRAGMA journal_mode=wal")
+        c.execute("PRAGMA journal_mode=WAL")
         sql = "INSERT INTO pw VALUES(CURRENT_TIMESTAMP,?,?,?,?,?,?,?,?,?)"
-        c.execute(sql, (values))
+        c.execute(sql, values)
         conn.commit()
         conn.close()
     except Exception as e:
@@ -49,8 +49,8 @@ def get_sqlite_data(sqlite_file, sqldate):
     try:
         conn = sqlite3.connect(sqlite_file)
         c = conn.cursor()
-        c.execute("PRAGMA journal_mode=wal")
-        sql="SELECT Date, Time, Power,Consumption,Temperature,Voltage,BatteryFlow,LoadPower,SOC,SitePower,LoadVoltage FROM View_pw WHERE LogDate>'%s'" % sqldate
+        c.execute("PRAGMA journal_mode=WAL")
+        sql = "SELECT Date, Time, Power,Consumption,Temperature,Voltage,BatteryFlow,LoadPower,SOC,SitePower,LoadVoltage FROM View_pw WHERE LogDate>'%s'" % sqldate
         c.execute(sql)
         rows = c.fetchall()
         conn.commit()
@@ -65,8 +65,8 @@ def delete_sqlite_data(sqlite_file, days):
     try:
         conn = sqlite3.connect(sqlite_file)
         c = conn.cursor()
-        c.execute("PRAGMA journal_mode=wal")
-        sql="DELETE FROM pw WHERE LogDate < DATE('now', '%s" % "-"+str(days)+" days')"
+        c.execute("PRAGMA journal_mode=WAL")
+        sql = "DELETE FROM pw WHERE LogDate < DATE('now', '%s" % "-" + str(days) + " days')"
         c.execute(sql)
         conn.commit()
         conn.close()
@@ -75,39 +75,39 @@ def delete_sqlite_data(sqlite_file, days):
         return False
 
 def avg(l):
-    return sum(l,0.00)/len(l)
+    return sum(l, 0.00) / len(l)
 
-def getSession(PowerwallIP, PowerwallEmail, PowerwallPassword):
+def getSession(powerwall_ip, powerwall_email, powerwall_password):
     auth_data = {
-        "username":"customer",
-        "password":PowerwallPassword,
-        "email":PowerwallEmail,
-        "force_sm_off":False
+        "username": "customer",
+        "password": powerwall_password,
+        "email": powerwall_email,
+        "force_sm_off": False
     }
     session = requests.Session()
-    response = session.post('https://'+PowerwallIP+'/api/login/Basic', json=auth_data, verify=False)
+    response = session.post('https://' + powerwall_ip + '/api/login/Basic', json=auth_data, verify=False)
     if response.status_code != 200:
         logger.error("getSession: " + str(response.status_code))
         raise ValueError('getSession failed to log in to the Powerwall. check your email and password')
     return session
 
-def getPowerwallData(PowerwallIP, session):
+def getPowerwallData(powerwall_ip, session):
     try:
-        response = session.get('https://'+PowerwallIP+'/api/meters/aggregates', verify=False)
+        response = session.get('https://' + powerwall_ip + '/api/meters/aggregates', verify=False)
         return response.json()
     except Exception as e:
         logger.info("getPowerwallData: " + str(e))
         return False
 
-def getPowerwallSOCData(PowerwallIP, session):
+def getPowerwallSOCData(powerwall_ip, session):
     try:
-        response = session.get('https://'+PowerwallIP+'/api/system_status/soe', verify=False)
+        response = session.get('https://' + powerwall_ip + '/api/system_status/soe', verify=False)
         return response.json()
     except Exception as e:
         logger.info("getPowerwallSOCData: " + str(e))
         return False
 
-class Connection():
+class Connection:
     def __init__(self, api_key, system_id, host):
         self.host = host
         self.api_key = api_key
@@ -132,13 +132,15 @@ class Connection():
 
         return response.read().decode()
 
-    def add_status(self, date, time, energy_exp=None, power_exp=None, energy_imp=None, power_imp=None, temp=None, vdc=None, battery_flow=None, load_power=None, soc=None, site_power=None, load_voltage=None, ext_power_exp=None, cumulative=False):
+    def add_status(self, date, time, energy_exp=None, power_exp=None, energy_imp=None, power_imp=None, temp=None,
+                   vdc=None, battery_flow=None, load_power=None, soc=None, site_power=None, load_voltage=None,
+                   ext_power_exp=None, cumulative=False):
 
         path = '/service/r2/addstatus.jsp'
         params = {
-                'd': date,
-                't': time
-                }
+            'd': date,
+            't': time
+        }
         if energy_exp:
             params['v1'] = energy_exp
         if power_exp:
@@ -177,11 +179,11 @@ class Connection():
     def make_request(self, method, path, params=None):
         conn = http.client.HTTPConnection(self.host)
         headers = {
-                'Content-type': 'application/x-www-form-urlencoded',
-                'Accept': 'text/plain',
-                'X-Pvoutput-Apikey': self.api_key,
-                'X-Pvoutput-SystemId': self.system_id
-                }
+            'Content-type':        'application/x-www-form-urlencoded',
+            'Accept':              'text/plain',
+            'X-Pvoutput-Apikey':   self.api_key,
+            'X-Pvoutput-SystemId': self.system_id
+        }
         conn.request(method, path, params, headers)
 
         return conn.getresponse()
